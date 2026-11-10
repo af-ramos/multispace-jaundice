@@ -172,9 +172,9 @@ def build_bundle():
 
     blocks = {}
     blocks["H2_melhores_sistemas"] = table(
-        r"Illustrative systems in \emph{Register A}: five-seed ensembles at threshold $0.5$. Chromatic arms maximise ensemble validation AUC within the available subset (Section~\ref{sec:best_systems}), not the complete factorial. Below each estimate, in small type, is its 95\% cluster-bootstrap percentile confidence interval (10,000 draws, the same groups resampled for both arms); \emph{Difference} rows give the paired difference, multi-space minus RGB, with its paired interval. FN, false negatives. Image-level NeoJaundice rows, without intervals, allow comparison with the published benchmark; n.r., not reported. L, Y and H denote LAB, YCrCb and HSV.",
+        r"Illustrative systems in \emph{Register A}: five-seed ensembles at threshold $0.5$. Chromatic arms maximize ensemble validation AUC within the available subset (Section~\ref{sec:best_systems}), not the complete factorial. Below each estimate, in small type, is its 95\% cluster-bootstrap percentile confidence interval (10,000 draws, the same groups resampled for both arms); \emph{Difference} rows give the paired difference, multi-space minus RGB, with its paired interval. FN, false negatives. Image-level NeoJaundice rows, without intervals, allow comparison with the published benchmark; n.r., not reported. L, Y and H denote LAB, YCrCb and HSV.",
         "tab:featured_systems", "@{}l l r r r r r r@{}",
-        r"\textbf{Backbone} & \textbf{Colour set} & \textbf{Acc. (\%)} & \textbf{Sens. (\%)} & \textbf{Spec. (\%)} & \textbf{FN} & \textbf{Macro-F1} & \textbf{AUC}" + ROW_END,
+        r"\textbf{Backbone} & \textbf{Color set} & \textbf{Acc. (\%)} & \textbf{Sens. (\%)} & \textbf{Spec. (\%)} & \textbf{FN} & \textbf{Macro-F1} & \textbf{AUC}" + ROW_END,
         featured_rows)
     panel_rows = []
     for ds in DATASETS:
@@ -237,7 +237,7 @@ def build_bundle():
         "Companion to the pre-submission manuscript on multi-space chromatic early fusion. "
         "All predictions, thresholds and models are fixed. The test set is used only for evaluation.",
         table("Available validation candidates for the two illustrative systems. Selection is restricted to preserved prediction files; it is not an ensemble-AUC search across all 14 alternatives.",
-              "sup:selection", "@{}l l l r l@{}", "Dataset & Backbone & Colour set & Val. AUC & Selected" + ROW_END,
+              "sup:selection", "@{}l l l r l@{}", "Dataset & Backbone & Color set & Val. AUC & Selected" + ROW_END,
               [" & ".join([r["dataset"], PRETTY[r["backbone"]], short(r["colorset"]), fmt(r["validation_auc"], 4), "yes" if r["selected"] else "no"]) + ROW_END for r in selection]),
         table("Fixed-system performance and paired differences (multi-space minus RGB), with 95\\% cluster-bootstrap percentile intervals from 10,000 draws. Accuracy, sensitivity, specificity and their differences use percentage units; F1 and AUC use their original scales.",
               "sup:clinical", "@{}l c c c@{}", "Metric & RGB [95\\% CI] & Multi-space [95\\% CI] & Difference [95\\% CI]" + ROW_END, sup_rows),
@@ -261,7 +261,7 @@ def build_bundle():
     blocks["G2_atribuicao"] = table(
         r"Attribution agreement on the six retrained pairs (Section~\ref{sec:attribution}). Each value is the median over test images of the per-image Pearson correlation between two attribution maps: within-arm columns average the 10 seed pairs of the RGB and of the multi-space arm, the between-arm column the 25 cross-arm seed pairs. A constant Grad-CAM map has no defined correlation: such seed pairs are skipped, and test images left without a defined value (one for MobileNetV3-L, two for DenseNet121) are omitted from the medians. Maps come from retrained replicas, not from the campaign checkpoints. L, Y and H denote LAB, YCrCb and HSV.",
         "tab:attribution", "@{}l l l l r r r@{}",
-        r"\textbf{Dataset} & \textbf{Backbone} & \textbf{Colour set} & \textbf{Method, grid} & \textbf{Within RGB} & \textbf{Within multi} & \textbf{Between arms}" + ROW_END,
+        r"\textbf{Dataset} & \textbf{Backbone} & \textbf{Color set} & \textbf{Method, grid} & \textbf{Within RGB} & \textbf{Within multi} & \textbf{Between arms}" + ROW_END,
         attribution_rows)
 
     # Factos em prosa, recalculados dos artefactos, que o --check exige encontrar no .tex.

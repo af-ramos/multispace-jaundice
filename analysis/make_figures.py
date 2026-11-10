@@ -142,9 +142,9 @@ def _panel(ax, grid, backbones, colorsets, norm, label: str, show_x: bool) -> ob
             if np.isnan(grid[i, j]):
                 continue
             shade = INK if abs(grid[i, j]) < limit * 0.55 else "white"
-            text = f"{grid[i, j]:+.1f}"
-            # |delta| < 0.05 arredonda para "+0.0"/"-0.0"; o sinal aí não carrega informação.
-            text = "0.0" if text in ("+0.0", "-0.0") else text
+            # O sinal fica mesmo quando |delta| < 0.05 arredonda para zero: "+0.0" e "-0.0"
+            # dizem de que lado do RGB a célula está. Só o zero exato fica sem sinal.
+            text = "0.0" if grid[i, j] == 0 else f"{grid[i, j]:+.1f}"
             ax.text(j, i, text, ha="center", va="center",
                     fontsize=5.0, color=shade)
     split = sum(1 for c in colorsets if c.startswith("RGB"))
