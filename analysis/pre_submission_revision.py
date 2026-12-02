@@ -1,4 +1,4 @@
-"""Reproduce the September 2026 pre-submission tables without training.
+"""Reproduce the manuscript tables (Tables 3-8) and prose facts without training.
 
 Run --check to verify the manuscript tables; --render emits a JSON bundle
 of derived artifacts for review. This script never changes the manuscript.
@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import argparse
 import csv
-import glob
 import json
 import statistics as st
 import sys
@@ -95,6 +94,233 @@ def table(caption, label, spec, header, rows, colsep="4pt"):
                       r"\midrule", *rows, r"\bottomrule", r"\end{tabular}", r"\end{table*}"])
 
 
+# Captions of the manuscript tables, as in paper/paper.tex.
+CAPTIONS = {
+    'T11_por_backbone_medio': (
+        'Effect of adding transformed color spaces to RGB. Each entry is the mean difference over the seven color sets that add transformed spaces to RGB, relative to the RGB baseline of the same backbone and dataset. Ranges give the observed extrema over those sets. Accuracy differences are in percentage points, and AUC differences are on the original scale. No. positive counts the sets with a strictly positive difference.'),
+    'T5_rgb_indispensavel': (
+        'Effect of removing and adding RGB on accuracy and AUC, in \\emph{Register B}. The first block compares each transformed-only input with the RGB baseline of the same backbone, and the second compares each transformed-only set with and without RGB added. Each row covers 105 contrasts (15 backbones and 7 transformed-only sets), and ranges are their observed extrema.'),
+    'T9_familia_cenario': (
+        'Architecture-family summaries in Register B: 56 CNN and 49 Transformer contrasts per operation and dataset. Values are accuracy differences in percentage points relative to the RGB baseline. Ranges are observed extrema across cells, and the last column counts contrasts with a positive difference.'),
+    'H2_melhores_sistemas': (
+        'Multi-space system per dataset (selected by ensemble-averaged validation AUC) vs.\\ the RGB system of the same backbone (Register A, Section~\\ref{sec:scoring}). Small type: 95\\% cluster bootstrap intervals (Section~\\ref{sec:metricsuncert}). Difference: multi-space minus RGB. L, Y, and H denote LAB, YCrCb, and HSV. FN: false negatives (class counts in Table~\\ref{tab:datasets}).'),
+    'T7_literatura': (
+        'Comparison with published neural networks on NeoJaundice. The MSCEF rows are the CNNs shared with \\cite{SkinDataset:2023,Aslan:2026} and ViT-L/16, each selected by validation AUC as in Table~\\ref{tab:featured_systems}, and are scored at patient level. Published scores are image-level, as reported in \\cite{SkinDataset:2023,Aslan:2026}, whose training protocols differ from ours. +ROI: skin region segmented with YOLO and SAM ~\\cite{Terven:2023,KirillovICCV:2023}, while +ROI+LSTM adds an LSTM head. L, Y, and H denote LAB, YCrCb, and HSV. n.r.: not reported.'),
+    'G2_atribuicao': (
+        'Attribution agreement on retrained replicas of six (backbone, dataset) pairs (Section~\\ref{sec:attribution}). Each value is the median over test images of the per-image Pearson correlation between two attribution maps, averaged over seed pairs: 10 within the RGB arm (RGB--RGB), 10 within the multi-space arm (Multi--Multi), and 25 across arms (RGB--Multi). L, Y, and H denote LAB, YCrCb, and HSV. Constant Grad-CAM maps have no defined correlation and are skipped (one test image for MobileNetV3-L, two for DenseNet121).'),
+}
+
+
+ROW = r" \tabularnewline"
+
+
+def sg(x, digits):
+    """Signed number for the manuscript tables; a value that rounds to zero carries no sign."""
+    if round(x, digits) == 0:
+        return f"{0.0:.{digits}f}"
+    return ("$+$" if x > 0 else "$-$") + f"{abs(x):.{digits}f}"
+
+
+def srange(values, digits, sep=", "):
+    return "[" + sep.join(sg(v, digits) for v in values) + "]"
+
+
+def latex_table(caption, label, size, colsep, spec, header, rows,
+                before_tabular=(), end_tabular=r"\end{tabular}", after_tabular=()):
+    return "\n".join([r"\begin{table*}[htbp]", r"\centering", r"\caption{" + caption + "}",
+                      r"\label{" + label + "}", size, r"\setlength{\tabcolsep}{" + colsep + "}",
+                      *before_tabular, r"\begin{tabular}{" + spec + "}", r"\toprule", *header,
+                      r"\midrule", *rows, r"\bottomrule", end_tabular, *after_tabular, r"\end{table*}"])
+
+
+# Table 7: CNNs shared with the published NeoJaundice works, plus the ViT-L/16 of Table 6.
+LITERATURE_BACKBONES = (("densenet121", "DenseNet-121"), ("efficientnet_b4", "EfficientNet-B4"),
+                        ("resnet18", "ResNet18"), ("vit_l_16", "ViT-L/16"))
+# Published image-level scores, as reported in SkinDataset:2023 and Aslan:2026 (superscript a:
+# computed from the confusion matrices in Aslan:2026).
+PUBLISHED_ROWS = (
+    r"DenseNet-121~\cite{SkinDataset:2023} & n.r. & 74.20 & n.r. & n.r. & n.r. & 0.814",
+    r"EfficientNet-B4~\cite{SkinDataset:2023} & n.r. & 75.20 & n.r. & n.r. & n.r. & 0.829",
+    r"Swin-Base~\cite{SkinDataset:2023} & n.r. & 71.60 & n.r. & n.r. & n.r. & 0.794",
+    r"ResNet18~\cite{Aslan:2026} & RGB & 76.15 & 68.2 & 81.8$^{\mathrm{a}}$ & 0.752$^{\mathrm{a}}$ & n.r.",
+    r"\quad+ROI~\cite{Aslan:2026} & RGB & 75.86 & 76.0 & 75.7$^{\mathrm{a}}$ & 0.755$^{\mathrm{a}}$ & n.r.",
+    r"\quad+ROI+LSTM~\cite{Aslan:2026} & RGB & 76.45 & 74.0 & 78.3$^{\mathrm{a}}$ & 0.759$^{\mathrm{a}}$ & n.r.",
+    r"MobileNetV2~\cite{Aslan:2026} & RGB & 71.39 & 69.2 & 72.9$^{\mathrm{a}}$ & 0.708$^{\mathrm{a}}$ & n.r.",
+    r"\quad+ROI~\cite{Aslan:2026} & RGB & 70.04 & 63.9 & 74.7$^{\mathrm{a}}$ & 0.692$^{\mathrm{a}}$ & n.r.",
+    r"\quad+ROI+LSTM~\cite{Aslan:2026} & RGB & 71.68 & 67.5 & 74.7$^{\mathrm{a}}$ & 0.710$^{\mathrm{a}}$ & n.r.",
+)
+
+
+# Table 8 row order: the NJN pairs as retrained, then the NeoJaundice transformers.
+ATTRIBUTION_ORDER = (("NJN", "mobilenetv3_large"), ("NJN", "densenet121"), ("NJN", "dinov3_vits16"),
+                     ("NeoJaundice", "deit_base"), ("NeoJaundice", "deit_small"), ("NeoJaundice", "vit_l_16"))
+
+
+def select_by_validation_auc(predictions, ds, bb):
+    """Table 6 criterion: highest ensemble validation AUC among the preserved chromatic arms."""
+    candidates = sorted(k for k, v in predictions.items()
+                        if k[:2] == (ds, bb) and k[2] != "RGB" and "val" in v)
+    return candidates, max(candidates, key=lambda k: _auc(predictions[k]["val"]["true"],
+                                                          predictions[k]["val"]["prob"]))
+
+
+def manuscript_tables(cells, predictions, clinical, selection):
+    """LaTeX of Tables 3-8 exactly as they appear in paper/paper.tex."""
+    blocks = {}
+    families = (("Convolutional", CNN), ("Attention-based", TRANSFORMERS))
+
+    # Table 3: adding transformed spaces to RGB, per backbone (Register B).
+    rows = []
+    for i, ds in enumerate(DATASETS):
+        if i:
+            rows.append(r"\midrule")
+        rows += [r"\multicolumn{7}{c}{\textbf{" + ds + r"}} \\", r"\midrule"]
+        for j, (family, bbs) in enumerate(families):
+            if j:
+                rows.append(r"\addlinespace[3pt]")
+            rows.append(r"\multicolumn{7}{@{}l}{\emph{" + family + r"}} \\")
+            for bb in bbs:
+                acc = [cells[(ds, bb, cs)].accuracy - cells[(ds, bb, "RGB")].accuracy for cs in RGB_PRESERVING]
+                auc = [cells[(ds, bb, cs)].auc - cells[(ds, bb, "RGB")].auc for cs in RGB_PRESERVING]
+                rows.append(" & ".join([PRETTY[bb], sg(st.mean(acc), 2), srange([min(acc), max(acc)], 2),
+                                        f"{sum(x > 0 for x in acc)}/7", sg(st.mean(auc), 4),
+                                        srange([min(auc), max(auc)], 4), f"{sum(x > 0 for x in auc)}/7"]) + r" \\")
+    blocks["T11_por_backbone_medio"] = latex_table(
+        CAPTIONS["T11_por_backbone_medio"], "tab:per_backbone_mean", r"\fontsize{8.3}{10}\selectfont", "5pt",
+        "@{}l r c c r c c@{}",
+        [r"& \multicolumn{3}{c}{\textbf{Accuracy ($\Delta$, p.p.)}} & \multicolumn{3}{c}{\textbf{AUC ($\Delta$)}} \\",
+         r"\cmidrule(lr){2-4}\cmidrule(l){5-7}",
+         r"\textbf{Backbone} & \textbf{Mean} & \textbf{Range} & \textbf{No. positive} & \textbf{Mean} & \textbf{Range} & \textbf{No. positive} \\"],
+        rows)
+
+    # Table 4: removing and adding RGB (Register B), accuracy and AUC.
+    add = {m: adding_rgb_deltas(cells, m) for m in ("accuracy", "auc")}
+    rows = []
+    for i, (kind, title) in enumerate((("removing", "Removing RGB: transformed-only input vs. RGB baseline"),
+                                       ("adding", "Adding RGB: transformed-only set with vs. without RGB"))):
+        if i:
+            rows.append(r"\midrule")
+        rows += [r"\multicolumn{9}{c}{\textit{" + title + "}}" + ROW, r"\addlinespace[2pt]"]
+        for ds in DATASETS:
+            values = [ds]
+            for metric, digits in (("accuracy", 2), ("auc", 3)):
+                d = ([getattr(cells[(ds, bb, cs)], metric) - getattr(cells[(ds, bb, "RGB")], metric)
+                      for bb in BACKBONES for cs in CHROMA_ONLY] if kind == "removing"
+                     else [add[metric][(ds, bb, cs)] for bb in BACKBONES for cs in RGB_PRESERVING])
+                values += [sg(st.mean(d), digits), sg(st.median(d), digits),
+                           srange([min(d), max(d)], digits), f"{sum(x > 0 for x in d)}/105"]
+            rows.append(" & ".join(values) + ROW)
+    blocks["T5_rgb_indispensavel"] = latex_table(
+        CAPTIONS["T5_rgb_indispensavel"], "tab:rgb_indispensable", r"\fontsize{8.5}{10}\selectfont", "2.8pt",
+        "@{}l r r c r r r c r@{}",
+        [r"& \multicolumn{4}{c}{\textbf{Accuracy difference (p.p.)}} & \multicolumn{4}{c}{\textbf{AUC difference}}" + ROW,
+         r"\cmidrule(lr){2-5}\cmidrule(l){6-9}",
+         r"\textbf{Dataset} & \textbf{Mean} & \textbf{Median} & \textbf{Range} & \textbf{No. positive} & \textbf{Mean} & \textbf{Median} & \textbf{Range} & \textbf{No. positive}" + ROW],
+        rows)
+
+    # Table 5: architecture families (Register B), accuracy.
+    rows = []
+    for i, ds in enumerate(DATASETS):
+        if i:
+            rows.append(r"\midrule")
+        rows += [r"\multicolumn{8}{c}{\textbf{" + ds + "}}" + ROW, r"\addlinespace[2pt]"]
+        for family, bbs in (("CNN", CNN), ("Transformer", TRANSFORMERS)):
+            values = [f"{family:<11}", str(len(bbs)), fmt(st.mean(cells[(ds, bb, "RGB")].accuracy for bb in bbs))]
+            for spaces in (RGB_PRESERVING, CHROMA_ONLY):
+                d = [cells[(ds, bb, cs)].accuracy - cells[(ds, bb, "RGB")].accuracy for bb in bbs for cs in spaces]
+                values += [sg(st.mean(d), 2), srange([min(d), max(d)], 2)]
+            values.append(f"{sum(x > 0 for x in d)}/{len(d)}")
+            rows.append(" & ".join(values) + ROW)
+    blocks["T9_familia_cenario"] = latex_table(
+        CAPTIONS["T9_familia_cenario"], "tab:family_setting", r"\fontsize{8.3}{10}\selectfont", "5pt",
+        "@{}l c c c c c c c@{}",
+        [r"& & & \multicolumn{2}{c}{\textbf{Adding to RGB}} & \multicolumn{3}{c}{\textbf{Removing RGB}}" + ROW,
+         r"\cmidrule(lr){4-5}\cmidrule(l){6-8}",
+         r"\textbf{Family} & \textbf{Models} & \textbf{RGB acc.} & \textbf{Mean $\Delta$} & \textbf{Range} & \textbf{Mean $\Delta$} & \textbf{Range} & \textbf{No. positive}" + ROW],
+        rows)
+
+    # Table 6: illustrative systems (Register A) with paired cluster-bootstrap intervals.
+    order = ("Accuracy", "Sensitivity", "Specificity", "Macro-F1", "AUC-ROC")
+    digits = {"Accuracy": 2, "Sensitivity": 1, "Specificity": 1, "Macro-F1": 3, "AUC-ROC": 3}
+
+    def ci_row(stats, key, delta=False):
+        cells_ = []
+        for m in order:
+            d = 4 if (delta and m == "AUC-ROC") else digits[m]
+            lo, hi = stats[m][key]
+            text = srange([lo, hi], d, ",") if delta else "[" + fmt(lo, d) + "," + fmt(hi, d) + "]"
+            cells_.append(r"\ci{" + text + "}")
+        return " & & " + " & ".join(cells_[:3]) + " & & " + " & ".join(cells_[3:]) + ROW
+
+    rows = []
+    for i, ds in enumerate(DATASETS):
+        result, bb = clinical[ds], FEATURED[ds]
+        stats = {r["metric"]: r for r in result["rows"]}
+        if i:
+            rows.append(r"\midrule")
+        title = ds if ds == "NJN" else ds + " (patient level)"
+        rows += [r"\multicolumn{8}{c}{\textbf{" + title + "}}" + ROW, r"\addlinespace[2pt]"]
+        fns = {}
+        for kind, cs in (("rgb", "RGB"), ("multi", result["colorset"])):
+            s = score(predictions[(ds, bb, cs)]["test"], .5)
+            fns[kind] = s["fn"]
+            rows.append(" & ".join([PRETTY[bb], short(cs), fmt(s["accuracy"]), fmt(s["sensitivity"], 1),
+                                    fmt(s["specificity"], 1), str(s["fn"]), fmt(s["f1_macro"], 3),
+                                    fmt(s["auc_roc"], 3)]) + ROW)
+            rows.append(ci_row(stats, kind + "_ci"))
+        diff = fns["multi"] - fns["rgb"]
+        rows.append(" & ".join([r"\multicolumn{2}{@{}l}{\quad\emph{Difference}}",
+                                *(sg(stats[m]["delta"], digits[m]) for m in order[:3]),
+                                ("$+$" if diff > 0 else "$-$" if diff < 0 else "") + str(abs(diff)),
+                                sg(stats["Macro-F1"]["delta"], 3), sg(stats["AUC-ROC"]["delta"], 4)]) + ROW)
+        rows.append(ci_row(stats, "delta_ci", delta=True))
+    blocks["H2_melhores_sistemas"] = latex_table(
+        CAPTIONS["H2_melhores_sistemas"], "tab:featured_systems", r"\scriptsize", "2.2pt",
+        "@{}l l r r r r r r@{}",
+        [r"\textbf{Backbone} & \textbf{Color set} & \textbf{Acc. (\%)} & \textbf{Sens. (\%)} & \textbf{Spec. (\%)} & \textbf{FN} & \textbf{Macro-F1} & \textbf{AUC}" + ROW],
+        rows)
+
+    # Table 7: MSCEF at patient level vs. published image-level scores on NeoJaundice.
+    rows = []
+    for bb, name in LITERATURE_BACKBONES:
+        _, chosen = select_by_validation_auc(predictions, "NeoJaundice", bb)
+        s = score(predictions[chosen]["test"], .5)
+        rows.append(" & ".join([f"MSCEF ({name})", short(chosen[2]), fmt(s["accuracy"]), fmt(s["sensitivity"], 1),
+                                fmt(s["specificity"], 1), fmt(s["f1_macro"], 3), fmt(s["auc_roc"], 3)]) + ROW)
+    rows.append(r"\midrule")
+    rows += [r + ROW for r in PUBLISHED_ROWS]
+    blocks["T7_literatura"] = latex_table(
+        CAPTIONS["T7_literatura"], "tab:literature", r"\scriptsize", "4pt", "@{}l l r r r r r@{}",
+        [r"\textbf{Method} & \textbf{Color set} & \textbf{Acc. (\%)} & \textbf{Sens. (\%)} & \textbf{Spec. (\%)} & \textbf{Macro-F1} & \textbf{AUC}" + ROW],
+        rows, after_tabular=(r"\par\vskip3pt",
+                             r"{\footnotesize\raggedright $^{\mathrm{a}}$Computed from the confusion matrices in~\cite{Aslan:2026}\par}"))
+
+    # Table 8: attribution agreement on the retrained replicas.
+    by_ds = {ds: [] for ds in DATASETS}
+    with (ROOT / "results/G2_attribution_shift.csv").open(encoding="utf-8") as handle:
+        records = sorted(csv.DictReader(handle, delimiter=";"),
+                         key=lambda r: ATTRIBUTION_ORDER.index((r["dataset"], r["backbone"])))
+        for row in records:
+            method = "Grad-CAM" if row["family"] == "cnn" else "Rollout"
+            by_ds[row["dataset"]].append(" & ".join([
+                PRETTY[row["backbone"]], short(row["colorset"]), method,
+                "$" + row["grid"].replace("x", r" \times ") + "$",
+                fmt(float(row["r_within_rgb"]), 3), fmt(float(row["r_within_multi"]), 3),
+                fmt(float(row["r_between"]), 3)]) + ROW)
+    rows = []
+    for i, ds in enumerate(DATASETS):
+        if i:
+            rows.append(r"\midrule")
+        rows += [r"\multicolumn{7}{c}{\textbf{" + ds + "}}" + ROW, r"\addlinespace[2pt]", *by_ds[ds]]
+    blocks["G2_atribuicao"] = latex_table(
+        CAPTIONS["G2_atribuicao"], "tab:attribution", r"\fontsize{8.5}{10}\selectfont", "4pt",
+        "@{}l l c c c c c@{}",
+        [r"& & & & \multicolumn{3}{c}{\textbf{Agreement (Pearson $r$)}}" + ROW, r"\cmidrule(l){5-7}",
+         r"\textbf{Backbone} & \textbf{Color set} & \textbf{Method} & \textbf{Grid} & \textbf{RGB--RGB} & \textbf{Multi--Multi} & \textbf{RGB--Multi}" + ROW],
+        rows, before_tabular=(r"%\resizebox{\linewidth}{!}{%",), end_tabular=r"\end{tabular}%", after_tabular=("%}",))
+    return blocks
+
+
 def build_bundle():
     cells, predictions = load_cells(), load_predictions()
     clinical, selection, featured_rows = {}, [], []
@@ -170,57 +396,13 @@ def build_bundle():
             for name, acc, auc in (("EfficientNet-B4", "75.2", "0.829"), ("DenseNet-121", "74.2", "0.814"), ("Swin-base", "71.6", "0.794")):
                 featured_rows.append("  " + name + " & n.r. & " + acc + " & n.r. & n.r. & n.r. & n.r. & " + auc + ROW_END)
 
-    blocks = {}
-    blocks["H2_melhores_sistemas"] = table(
-        r"Illustrative systems in \emph{Register A}: five-seed ensembles at threshold $0.5$. Chromatic arms maximize ensemble validation AUC within the available subset (Section~\ref{sec:best_systems}), not the complete factorial. Below each estimate, in small type, is its 95\% cluster-bootstrap percentile confidence interval (10,000 draws, the same groups resampled for both arms); \emph{Difference} rows give the paired difference, multi-space minus RGB, with its paired interval. FN, false negatives. Image-level NeoJaundice rows, without intervals, allow comparison with the published benchmark; n.r., not reported. L, Y and H denote LAB, YCrCb and HSV.",
-        "tab:featured_systems", "@{}l l r r r r r r@{}",
-        r"\textbf{Backbone} & \textbf{Color set} & \textbf{Acc. (\%)} & \textbf{Sens. (\%)} & \textbf{Spec. (\%)} & \textbf{FN} & \textbf{Macro-F1} & \textbf{AUC}" + ROW_END,
-        featured_rows)
-    panel_rows = []
+    blocks = manuscript_tables(cells, predictions, clinical, selection)
+    auc_rows = []
     for ds in DATASETS:
-        panel_rows.append(r"\multicolumn{6}{@{}l}{\textbf{" + ds + "}}" + ROW_END)
-        for bb in BACKBONES:
-            acc = [cells[(ds, bb, cs)].accuracy - cells[(ds, bb, "RGB")].accuracy for cs in RGB_PRESERVING]
-            auc = [cells[(ds, bb, cs)].auc - cells[(ds, bb, "RGB")].auc for cs in RGB_PRESERVING]
-            panel_rows.append(" & ".join([PRETTY[bb], fmt(st.mean(acc), 2, True),
-                              interval([min(acc), max(acc)], 2, True), f"{sum(x > 0 for x in acc)}/7",
-                              fmt(st.mean(auc), 4, True), f"{sum(x > 0 for x in auc)}/7"]) + ROW_END)
-    blocks["T11_por_backbone_medio"] = table(
-        r"Effects of adding transformed representations to RGB, in \emph{Register B}. Each entry averages all seven RGB-preserving sets against the same backbone's RGB baseline. Accuracy differences and their observed ranges use percentage points; Pos. counts strictly positive accuracy differences and Pos.\ AUC strictly positive AUC differences among the seven. Mean AUC differences use the original AUC scale. Not directly comparable with Register A in Table~\ref{tab:featured_systems}.",
-        "tab:per_backbone_mean", r"@{}l r c r r r@{}",
-        r"\textbf{Backbone} & \textbf{Mean $\Delta$Acc.} & \textbf{Acc. range} & \textbf{Pos.} & \textbf{Mean $\Delta$AUC} & \textbf{Pos.\ AUC}" + ROW_END,
-        panel_rows)
-    add = adding_rgb_deltas(cells)
-    anchor_rows, family_rows, auc_rows = [], [], []
-    for kind in ("removing", "adding"):
-        title = "Transformed-only inputs versus RGB baseline" if kind == "removing" else "Adding RGB to the same transformed base set"
-        anchor_rows.append(r"\multicolumn{5}{@{}l}{\textit{" + title + "}}" + ROW_END)
-        for ds in DATASETS:
-            d = ([cells[(ds, bb, cs)].accuracy - cells[(ds, bb, "RGB")].accuracy for bb in BACKBONES for cs in CHROMA_ONLY]
-                 if kind == "removing" else [add[(ds, bb, cs)] for bb in BACKBONES for cs in RGB_PRESERVING])
-            anchor_rows.append("  " + " & ".join([ds, fmt(st.mean(d), 2, True), interval([min(d), max(d)], 2, True),
-                                fmt(st.median(d), 2, True), f"{sum(x > 0 for x in d)}/105"]) + ROW_END)
-    blocks["T5_rgb_indispensavel"] = table(
-        r"RGB removal and addition in \emph{Register B}, with all 105 contrasts per dataset included. Differences are in percentage points; ranges are observed extrema.",
-        "tab:rgb_indispensable", "@{}l r c r r@{}",
-        r"\textbf{Dataset} & \textbf{Mean $\Delta$Acc.} & \textbf{Range} & \textbf{Median} & \textbf{Positive}" + ROW_END, anchor_rows)
-    for ds in DATASETS:
-        family_rows.append(r"\multicolumn{7}{@{}l}{\textit{" + ds + "}}" + ROW_END)
-        for fam, bbs in (("CNN", CNN), ("Transformer", TRANSFORMERS)):
-            values = [fam, str(len(bbs)), fmt(st.mean(cells[(ds, bb, "RGB")].accuracy for bb in bbs))]
-            for spaces in (RGB_PRESERVING, CHROMA_ONLY):
-                d = [cells[(ds, bb, cs)].accuracy - cells[(ds, bb, "RGB")].accuracy for bb in bbs for cs in spaces]
-                values += [fmt(st.mean(d), 3, True), interval([min(d), max(d)], 2, True)]
-            family_rows.append("  " + " & ".join(values) + ROW_END)
         for bb in BACKBONES:
             d = [cells[(ds, bb, cs)].auc - cells[(ds, bb, "RGB")].auc for cs in RGB_PRESERVING]
             auc_rows.append(" & ".join([ds, PRETTY[bb], fmt(cells[(ds, bb, "RGB")].auc, 4),
                             fmt(st.mean(d), 4, True), interval([min(d), max(d)], 4, True), f"{sum(x > 0 for x in d)}/7"]) + ROW_END)
-    blocks["T9_familia_cenario"] = table(
-        r"Architecture-family summaries in \emph{Register B}: 56 CNN and 49 transformer contrasts per operation and dataset. Ranges are observed extrema across cells. Dataset differences are not controlled contrasts.",
-        "tab:family_setting", "@{}l c r r c r c@{}",
-        r"& & \textbf{RGB} & \multicolumn{2}{c}{\textbf{Adding to RGB}} & \multicolumn{2}{c}{\textbf{Removing RGB}}" + ROW_END + "\n" +
-        r"\textbf{Family} & \textbf{Models} & \textbf{Acc. (\%)} & $\Delta$\textbf{Acc.} & \textbf{Range} & $\Delta$\textbf{Acc.} & \textbf{Range}" + ROW_END, family_rows)
     sup_rows = []
     for ds in DATASETS:
         sup_rows.append(r"\multicolumn{4}{l}{\textbf{" + ds + "}}" + ROW_END)
@@ -250,28 +432,8 @@ def build_bundle():
         table("Threshold-independent companion to the accuracy panels: all seven RGB-preserving alternatives versus each backbone's RGB baseline in Register B. Observed ranges describe treatment variation, not sampling uncertainty. No configuration is selected.",
               "sup:auc", "@{}l l r r c r@{}", "Dataset & Backbone & RGB AUC & Mean $\\Delta$AUC & Range & Positive" + ROW_END, auc_rows),
         r"\end{document}", ""]).replace(r"\begin{table*}[htbp]", r"\begin{table}[H]").replace(r"\end{table*}", r"\end{table}")
-    attribution_rows = []
-    with (ROOT / "results/G2_attribution_shift.csv").open(encoding="utf-8") as handle:
-        for row in csv.DictReader(handle, delimiter=";"):
-            method = "Grad-CAM" if row["family"] == "cnn" else "Rollout"
-            attribution_rows.append(" & ".join([row["dataset"], PRETTY[row["backbone"]], short(row["colorset"]),
-                                    method + " " + row["grid"].replace("x", r"$\times$"),
-                                    fmt(float(row["r_within_rgb"]), 3), fmt(float(row["r_within_multi"]), 3),
-                                    fmt(float(row["r_between"]), 3)]) + ROW_END)
-    blocks["G2_atribuicao"] = table(
-        r"Attribution agreement on the six retrained pairs (Section~\ref{sec:attribution}). Each value is the median over test images of the per-image Pearson correlation between two attribution maps: within-arm columns average the 10 seed pairs of the RGB and of the multi-space arm, the between-arm column the 25 cross-arm seed pairs. A constant Grad-CAM map has no defined correlation: such seed pairs are skipped, and test images left without a defined value (one for MobileNetV3-L, two for DenseNet121) are omitted from the medians. Maps come from retrained replicas, not from the campaign checkpoints. L, Y and H denote LAB, YCrCb and HSV.",
-        "tab:attribution", "@{}l l l l r r r@{}",
-        r"\textbf{Dataset} & \textbf{Backbone} & \textbf{Color set} & \textbf{Method, grid} & \textbf{Within RGB} & \textbf{Within multi} & \textbf{Between arms}" + ROW_END,
-        attribution_rows)
-
     # Factos em prosa, recalculados dos artefactos, que o --check exige encontrar no .tex.
-    winners = [json.loads(Path(f).read_text())["best_params"]
-               for f in sorted(glob.glob(str(ROOT / "evidence/v7/best_params/*.json")))]
-    assert len(winners) == 30
-    unfreeze = {k: sum(w["n_unfreeze"] == k for w in winners) for k in (-1, 100, 50, 10, 0)}
-    strengths = [w["da_strength"] for w in winners if w["augment"]]
     seed_std = [c.std_seed_auc for c in cells.values()]
-    audit = json.loads((ROOT / "results/fusion_block_audit.json").read_text())
     levers = {}
     with (ROOT / "results/H0_alavancas.csv").open(encoding="utf-8") as handle:
         for row in csv.DictReader(handle, delimiter=";"):
@@ -304,15 +466,7 @@ def build_bundle():
                           f"({vt[('NeoJaundice', False)]['fn']} false negatives)"),
         "auc_panels": (f"area under the receiver operating characteristic curve (AUC) ranged from ${min(st.mean(cells[(ds, bb, cs)].auc - cells[(ds, bb, 'RGB')].auc for cs in RGB_PRESERVING) for ds in DATASETS for bb in BACKBONES):+.4f}$ "
                        f"to ${max(st.mean(cells[(ds, bb, cs)].auc - cells[(ds, bb, 'RGB')].auc for cs in RGB_PRESERVING) for ds in DATASETS for bb in BACKBONES):+.4f}$"),
-        "hpo_winners": (f"learning rates span ${winners_lr_min(winners)}$ to ${winners_lr_max(winners)}$; "
-                        f"Adam was chosen in {sum(w['optimizer'] == 'adam' for w in winners)} and Adamax in "
-                        f"{sum(w['optimizer'] == 'adamax' for w in winners)}; the backbone was fully unfrozen in {unfreeze[-1]}, "
-                        f"unfrozen over its last 50 tensors in {unfreeze[50]}, 100 in {unfreeze[100]} and 10 in {unfreeze[10]}; "
-                        f"augmentation was enabled in {len(strengths)}, with strengths from ${min(strengths):.2f}$ to ${max(strengths):.2f}$"),
         "seed_dispersion": f"median standard deviation of the test AUC across the five seeds of a cell is ${st.median(seed_std):.3f}$",
-        "fusion_parity": (f"maximum absolute difference of ${audit['parity']['4']['max_abs_diff_vs_rgb_arm'] * 1e3:.1f} \\times 10^{{-3}}$ "
-                          f"(mean ${audit['parity']['4']['mean_abs_diff_vs_rgb_arm'] * 1e4:.1f} \\times 10^{{-4}}$)"),
-        "fusion_params": f"between {audit['params']['1']['total']} ($K=1$) and {audit['params']['4']['total']} ($K=4$) trainable parameters",
         "levers": (f"over the {levers[('NJN', '+ 5-seed ensemble')][0]} cells per dataset with preserved test predictions, all read at threshold $0.5$, "
                    f"the five-seed ensemble adds $+{levers[('NJN', '+ 5-seed ensemble')][1]:.2f}$ percentage points (p.p.) of accuracy on NJN and "
                    f"$+{levers[('NeoJaundice', '+ 5-seed ensemble')][1]:.2f}$ on NeoJaundice to the per-seed image-level mean, and the patient unit a further "
@@ -320,21 +474,15 @@ def build_bundle():
         "positives_njn": f"532 / 529 ({positives[('NJN', 'train')]}) & 76 / 75 ({positives[('NJN', 'val')]}) & 152 / 151 ({positives[('NJN', 'test')]})",
         "positives_neo_valtest": f"225 / 75 ({positives[('NeoJaundice', 'val')]}) & 447 / 149 ({positives[('NeoJaundice', 'test')]})",
     }
+    literature = []
+    for bb, _ in LITERATURE_BACKBONES:
+        candidates, chosen = select_by_validation_auc(predictions, "NeoJaundice", bb)
+        literature.extend({"backbone": bb, "colorset": k[2],
+                           "validation_auc": _auc(predictions[k]["val"]["true"], predictions[k]["val"]["prob"]),
+                           "selected": k == chosen} for k in candidates)
     return {"blocks": blocks, "clinical": clinical, "selection": selection,
+            "literature_selection": literature,
             "canonical_prediction_cells": len(predictions), "supplement": supplement, "facts": facts}
-
-
-def _sci(x):
-    exp = int(np.floor(np.log10(x)))
-    return f"{x / 10 ** exp:.1f} \\times 10^{{{exp}}}"
-
-
-def winners_lr_min(winners):
-    return _sci(min(w["lr"] for w in winners))
-
-
-def winners_lr_max(winners):
-    return _sci(max(w["lr"] for w in winners))
 
 
 def main():

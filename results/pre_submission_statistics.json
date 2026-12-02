@@ -233,14 +233,55 @@
       "selected": true
     }
   ],
+  "literature_selection": [
+    {
+      "backbone": "densenet121",
+      "colorset": "RGB+LAB",
+      "validation_auc": 0.8851744186046512,
+      "selected": true
+    },
+    {
+      "backbone": "densenet121",
+      "colorset": "RGB+YCrCb+HSV",
+      "validation_auc": 0.8808139534883721,
+      "selected": false
+    },
+    {
+      "backbone": "efficientnet_b4",
+      "colorset": "RGB+LAB",
+      "validation_auc": 0.8888081395348837,
+      "selected": true
+    },
+    {
+      "backbone": "efficientnet_b4",
+      "colorset": "RGB+YCrCb",
+      "validation_auc": 0.8590116279069767,
+      "selected": false
+    },
+    {
+      "backbone": "resnet18",
+      "colorset": "RGB+LAB+YCrCb+HSV",
+      "validation_auc": 0.872093023255814,
+      "selected": true
+    },
+    {
+      "backbone": "vit_l_16",
+      "colorset": "RGB+LAB+HSV",
+      "validation_auc": 0.8968023255813954,
+      "selected": false
+    },
+    {
+      "backbone": "vit_l_16",
+      "colorset": "RGB+LAB+YCrCb+HSV",
+      "validation_auc": 0.9164244186046512,
+      "selected": true
+    }
+  ],
   "canonical_prediction_cells": 88,
   "facts": {
     "val_threshold": "on NJN the thresholds become $0.45$ (RGB) and $0.40$ (multi-space) and accuracy $95.39\\%$ against $96.05\\%$, with sensitivity $90.0\\%$ against $95.0\\%$; on NeoJaundice the RGB threshold stays at $0.50$ and the multi-space one becomes $0.45$, giving $79.87\\%$ against $81.88\\%$ accuracy and $88.9\\%$ against $81.0\\%$ sensitivity (12 false negatives)",
     "auc_panels": "area under the receiver operating characteristic curve (AUC) ranged from $-0.0146$ to $+0.0167$",
-    "hpo_winners": "learning rates span $6.8 \\times 10^{-5}$ to $4.9 \\times 10^{-2}$; Adam was chosen in 18 and Adamax in 12; the backbone was fully unfrozen in 13, unfrozen over its last 50 tensors in 14, 100 in 2 and 10 in 1; augmentation was enabled in 16, with strengths from $0.30$ to $0.96$",
     "seed_dispersion": "median standard deviation of the test AUC across the five seeds of a cell is $0.013$",
-    "fusion_parity": "maximum absolute difference of $2.1 \\times 10^{-3}$ (mean $2.7 \\times 10^{-4}$)",
-    "fusion_params": "between 59 ($K=1$) and 203 ($K=4$) trainable parameters",
     "levers": "over the 44 cells per dataset with preserved test predictions, all read at threshold $0.5$, the five-seed ensemble adds $+1.84$ percentage points (p.p.) of accuracy on NJN and $+1.95$ on NeoJaundice to the per-seed image-level mean, and the patient unit a further $+5.05$ p.p.\\ on NeoJaundice",
     "positives_njn": "532 / 529 (140) & 76 / 75 (20) & 152 / 151 (40)",
     "positives_neo_valtest": "225 / 75 (96) & 447 / 149 (189)"

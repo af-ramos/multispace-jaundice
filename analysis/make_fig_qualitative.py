@@ -74,6 +74,12 @@ IN_PAPER = {
 
 # Paleta documentada em docs/FIGURES.md. Não escolher hexes novos aqui.
 BLUE, RED, INK, MUTED, EDGE = "#2a78d6", "#e34948", "#0b0b0b", "#52514e", "#d8d7d3"
+# Text versions of the two hues: >= 4.5:1 contrast on white (JCMC accessibility rule);
+# BLUE/RED themselves are 4.4:1 and 3.9:1 and stay only as fills.
+BLUE_TEXT, RED_TEXT = "#1f62b8", "#c0302b"
+# JCMC: Helvetica/Arial lettering at 8-12 pt on the final-size figure (\textwidth, 160 mm).
+FS = 8.5
+SANS = ["Arial", "Helvetica", "Liberation Sans", "DejaVu Sans"]
 
 #: Recorte do NeoJaundice, §3.2 item 3 do manuscrito.
 ROI_LO, ROI_HI = 0.30, 0.70
@@ -183,9 +189,10 @@ def fig_cases(n_each: int = 4) -> None:
     print(f"  NeoJaundice ViT-L/16 paciente: RGB {accuracy(base):.2f}% -> "
           f"4 espaços {accuracy(arm):.2f}%  ({len(fixed)} corrigidos, {len(broken)} quebrados)")
 
-    rows = [("False positives corrected · negative", fixed[:n_each], BLUE, "FP", "TN"),
-            ("New false negatives · positive", broken[:n_each], RED, "TP", "FN")]
-    fig, axes = plt.subplots(2, n_each, figsize=(6.3, 3.9))
+    rows = [("False positives corrected · negative", fixed[:n_each], BLUE_TEXT, "FP", "TN"),
+            ("New false negatives · positive", broken[:n_each], RED_TEXT, "TP", "FN")]
+    plt.rcParams.update({"font.family": "sans-serif", "font.sans-serif": SANS})
+    fig, axes = plt.subplots(2, n_each, figsize=(6.3, 4.6))
     for r, (title, keys, colour, before, after) in enumerate(rows):
         for c in range(n_each):
             ax = axes[r, c]
@@ -197,15 +204,15 @@ def fig_cases(n_each: int = 4) -> None:
             rec = arm[keys[c]]
             ax.imshow(model_input(rec["file"]))
             truth = "positive" if rec["y"] == 1 else "negative"
-            ax.set_title(f"patient {keys[c]} · {truth}", fontsize=6.2, color=INK, pad=3)
+            ax.set_title(f"patient {keys[c]} · {truth}", fontsize=FS, color=INK, pad=3)
             ax.set_xlabel(
                 f"RGB {base[keys[c]]['p']:.2f} ({before})  →\n"
                 f"4-space {rec['p']:.2f} ({after})",
-                fontsize=6.0, color=colour, labelpad=1,
+                fontsize=FS, color=colour, labelpad=1,
             )
         axes[r, 0].text(-0.06, 0.5, title, transform=axes[r, 0].transAxes,
-                        rotation=90, va="center", ha="right", fontsize=7, color=INK)
-    fig.subplots_adjust(hspace=0.52, wspace=0.06)
+                        rotation=90, va="center", ha="right", fontsize=FS, color=INK)
+    fig.subplots_adjust(hspace=0.55, wspace=0.08)
     save(fig, "fig8_casos_neojaundice")
     plt.close(fig)
 

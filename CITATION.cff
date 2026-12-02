@@ -10,6 +10,18 @@ authors:
   - family-names: Bernal
     given-names: Breno
     affiliation: "São Paulo State University (UNESP), Institute of Biosciences, Humanities and Exact Sciences (IBILCE)"
+  - family-names: Neves
+    given-names: Leandro A.
+    orcid: "https://orcid.org/0000-0001-8580-7054"
+    affiliation: "São Paulo State University (UNESP), Institute of Biosciences, Humanities and Exact Sciences (IBILCE)"
+  - family-names: Colnago
+    given-names: Marilaine
+    orcid: "https://orcid.org/0000-0003-1599-491X"
+    affiliation: "São Paulo State University (UNESP), Institute of Biosciences, Humanities and Exact Sciences (IBILCE)"
+  - family-names: Bruno
+    given-names: Diego R.
+    orcid: "https://orcid.org/0009-0008-1806-0278"
+    affiliation: "São Paulo State University (UNESP), Institute of Biosciences, Humanities and Exact Sciences (IBILCE)"
   - family-names: Casaca
     given-names: Wallace
     orcid: "https://orcid.org/0000-0002-1073-9939"
@@ -18,8 +30,8 @@ repository-code: "https://github.com/af-ramos/multispace-jaundice"
 # Zenodo's GitHub integration accepts a single licence string here; the CC BY 4.0
 # terms for the derived records are in LICENSE-DATA.
 license: MIT
-version: "1.0.1"
-date-released: "2026-11-10"
+version: "1.1.0"
+date-released: "2026-12-02"
 keywords:
   - neonatal jaundice
   - colour space

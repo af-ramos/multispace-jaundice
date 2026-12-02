@@ -59,9 +59,16 @@ BLUE, ORANGE, RED, GRAY = "#2a78d6", "#eb6834", "#e34948", "#f0efec"
 INK, INK_SOFT = "#0b0b0b", "#52514e"
 DIVERGING = LinearSegmentedColormap.from_list("delta", [RED, GRAY, BLUE])
 
+# JCMC (Springer): lettering in Helvetica/Arial at 8-12 pt on the final-size figure, and
+# contrast >= 4.5:1. Liberation Sans is metric-compatible with Arial. FIG_W is the
+# paper's \textwidth (160 mm), so the font sizes below are the printed sizes.
+FIG_W = 6.3
+FS = 9.0
 plt.rcParams.update({
-    "font.family": "serif",
-    "font.size": 8,
+    "font.family": "sans-serif",
+    "font.sans-serif": ["Arial", "Helvetica", "Liberation Sans", "DejaVu Sans"],
+    "font.size": FS,
+    "mathtext.default": "regular",
     "axes.edgecolor": INK_SOFT,
     "axes.labelcolor": INK,
     "text.color": INK,
@@ -134,35 +141,45 @@ def _delta_grid(cells: dict[Key, Cell], dataset: str
     return grid, backbones, colorsets
 
 
+def _luminance(rgba) -> float:
+    lin = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in rgba[:3]]
+    return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+
+
+def _text_colour(rgba) -> str:
+    """Black or white, whichever contrasts more with the cell (always >= 4.58:1)."""
+    lum = _luminance(rgba)
+    return INK if (lum + 0.05) / 0.05 >= 1.05 / (lum + 0.05) else "white"
+
+
 def _panel(ax, grid, backbones, colorsets, norm, label: str, show_x: bool) -> object:
     im = ax.imshow(grid, cmap=DIVERGING, norm=norm, aspect="auto")
-    limit = max(abs(norm.vmin), abs(norm.vmax))
     for i in range(len(backbones)):
         for j in range(len(colorsets)):
             if np.isnan(grid[i, j]):
                 continue
-            shade = INK if abs(grid[i, j]) < limit * 0.55 else "white"
+            shade = _text_colour(DIVERGING(norm(grid[i, j])))
             # O sinal fica mesmo quando |delta| < 0.05 arredonda para zero: "+0.0" e "-0.0"
             # dizem de que lado do RGB a célula está; a diferença nula sai como "+0.0".
             text = f"{grid[i, j]:+.1f}"
             ax.text(j, i, text, ha="center", va="center",
-                    fontsize=5.0, color=shade)
+                    fontsize=FS, color=shade)
     split = sum(1 for c in colorsets if c.startswith("RGB"))
     ax.axvline(split - 0.5, color=INK, linewidth=1.3)
     ax.set_yticks(range(len(backbones)))
-    ax.set_yticklabels([DISPLAY.get(b, b) for b in backbones], fontsize=6.2)
+    ax.set_yticklabels([DISPLAY.get(b, b) for b in backbones], fontsize=FS)
     ax.set_xticks(range(len(colorsets)))
     if show_x:
         ax.set_xticklabels([c.replace("+", "+\u200b") for c in colorsets],
-                           rotation=45, ha="right", fontsize=6.0)
+                           rotation=45, ha="right", fontsize=FS)
     else:
         ax.set_xticklabels([])
-    ax.set_ylabel(label, fontsize=8)
+    ax.set_ylabel(label, fontsize=FS + 0.5)
     # a fronteira entre os dois regimes é a tese da figura, e vai rotulada só no topo
     if not show_x:
-        ax.text((split - 1) / 2, -1.05, "RGB retained", ha="center", fontsize=7, color=INK)
+        ax.text((split - 1) / 2, -1.05, "RGB retained", ha="center", fontsize=FS, color=INK)
         ax.text((split + len(colorsets) - 1) / 2, -1.05, "RGB removed",
-                ha="center", fontsize=7, color=INK)
+                ha="center", fontsize=FS, color=INK)
     return im
 
 
@@ -182,7 +199,7 @@ def heatmaps(cells: dict[Key, Cell], individual: bool = True) -> None:
     limit = max(np.nanmax(np.abs(g)) for _, g, _, _ in panels)
     norm = TwoSlopeNorm(vmin=-limit, vcenter=0.0, vmax=limit)
 
-    fig, axes = plt.subplots(2, 1, figsize=(7.2, 7.4),
+    fig, axes = plt.subplots(2, 1, figsize=(FIG_W, 8.6),
                              gridspec_kw={"hspace": 0.06})
     for ax, (dataset, grid, backbones, colorsets), last in zip(
             axes, panels, (False, True)):
@@ -191,8 +208,8 @@ def heatmaps(cells: dict[Key, Cell], individual: bool = True) -> None:
                     last)
     bar = fig.colorbar(im, ax=axes, fraction=0.021, pad=0.012)
     bar.set_label("$\\Delta$ accuracy against the same backbone's RGB baseline (p.p.)",
-                  fontsize=7)
-    bar.ax.tick_params(labelsize=6)
+                  fontsize=FS)
+    bar.ax.tick_params(labelsize=FS)
     save(fig, "fig4_heatmap_delta")
 
     if individual:
