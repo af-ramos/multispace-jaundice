@@ -30,8 +30,8 @@ repository-code: "https://github.com/af-ramos/multispace-jaundice"
 # Zenodo's GitHub integration accepts a single licence string here; the CC BY 4.0
 # terms for the derived records are in LICENSE-DATA.
 license: MIT
-version: "1.1.0"
-date-released: "2026-12-02"
+version: "1.1.1"
+date-released: "2026-12-06"
 keywords:
   - neonatal jaundice
   - colour space
