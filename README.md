@@ -2,10 +2,10 @@
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.23186155.svg)](https://doi.org/10.5281/zenodo.23186155)
 
-Code and preserved research records for the study *Many color spaces, one input:
-learnable multi-space early fusion for neonatal jaundice classification* (A. Ramos,
+Code and preserved research records for the study *Learnable multi-space chromatic
+early fusion for neonatal jaundice classification* (A. Ramos,
 B. Bernal, L. A. Neves, M. Colnago, D. R. Bruno, W. Casaca; UNESP/IBILCE), prepared for
-the *Journal of Clinical Monitoring and Computing*. The manuscript
+*Network Modeling Analysis in Health Informatics and Bioinformatics*. The manuscript
 sources live in `paper/`, which is not part of the public release until publication;
 the public repository at <https://github.com/af-ramos/multispace-jaundice> carries
 the code, the campaign records and the analysis that reproduces the reported numbers.
@@ -49,7 +49,7 @@ python analysis/pre_submission_revision.py --check
 These commands need neither a GPU nor the original images. The second recomputes the
 paired bootstrap, the restricted validation selection and the numerical prose facts
 from the preserved predictions and compares them with `results/`. When `paper/` is
-present, it also checks the six generated manuscript tables (Tables 3-8) and six prose statements
+present, it also checks the six generated manuscript tables (Tables 3-8) and four prose statements
 against the LaTeX source. It does not verify every scientific statement in the paper.
 See [reproduction instructions](docs/REPRODUCIBILITY.md) for the training environment,
 dataset layout and tests.

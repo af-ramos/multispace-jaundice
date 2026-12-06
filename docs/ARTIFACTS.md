@@ -27,7 +27,7 @@ profile in `release/profiles.json` and omits `paper/` until publication.
 ## What the checks establish
 
 The CPU verification reproduces the paired bootstrap, restricted validation
-selection and six numerical prose facts from preserved artifacts, and, when the
+selection and four numerical prose facts from preserved artifacts, and, when the
 manuscript is present, its six generated tables (Tables 3-8). `scripts/verify_artifacts.py` checks imported file integrity,
 split membership and group separation. It does not certify ethics, consent,
 chronology of experimental decisions or clinical performance.

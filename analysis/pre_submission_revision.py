@@ -18,8 +18,8 @@ from scipy.stats import rankdata
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "analysis"))
-from headline_systems import FEATURED, GRID, load_cells as load_predictions, score, short
-from dumps import _auc, _f1_macro
+from headline_systems import FEATURED, load_cells as load_predictions, score, short
+from dumps import _auc
 from register_b import (BACKBONES, CNN, TRANSFORMERS, DATASETS, RGB_PRESERVING,
                         CHROMA_ONLY, load_cells, adding_rgb_deltas)
 from colour_space_tables import PRETTY
@@ -97,17 +97,17 @@ def table(caption, label, spec, header, rows, colsep="4pt"):
 # Captions of the manuscript tables, as in paper/paper.tex.
 CAPTIONS = {
     'T11_por_backbone_medio': (
-        'Effect of adding transformed color spaces to RGB. Each entry is the mean difference over the seven color sets that add transformed spaces to RGB, relative to the RGB baseline of the same backbone and dataset. Ranges give the observed extrema over those sets. Accuracy differences are in percentage points, and AUC differences are on the original scale. No. positive counts the sets with a strictly positive difference.'),
+        'Effect of adding transformed color spaces to RGB. Each entry is the mean difference over the seven color sets that add transformed spaces to RGB, relative to the RGB baseline of the same backbone and dataset. Ranges give the observed extrema over those sets. Accuracy differences are in percentage points, and AUC differences are on the original scale. No. positive counts the sets with a strictly positive difference'),
     'T5_rgb_indispensavel': (
-        'Effect of removing and adding RGB on accuracy and AUC, in \\emph{Register B}. The first block compares each transformed-only input with the RGB baseline of the same backbone, and the second compares each transformed-only set with and without RGB added. Each row covers 105 contrasts (15 backbones and 7 transformed-only sets), and ranges are their observed extrema.'),
+        'Effect of removing and adding RGB on accuracy and AUC, in \\emph{Register B}. The first block compares each transformed-only input with the RGB baseline of the same backbone, and the second compares each transformed-only set with and without RGB added. Each row covers 105 contrasts (15 backbones and 7 transformed-only sets), and ranges are their observed extrema'),
     'T9_familia_cenario': (
-        'Architecture-family summaries in Register B: 56 CNN and 49 Transformer contrasts per operation and dataset. Values are accuracy differences in percentage points relative to the RGB baseline. Ranges are observed extrema across cells, and the last column counts contrasts with a positive difference.'),
+        'Architecture-family summaries in Register B: 56 CNN and 49 Transformer contrasts per operation and dataset. Values are accuracy differences in percentage points relative to the RGB baseline. Ranges are observed extrema across cells, and the last column counts contrasts with a positive difference'),
     'H2_melhores_sistemas': (
-        'Multi-space system per dataset (selected by ensemble-averaged validation AUC) vs.\\ the RGB system of the same backbone (Register A, Section~\\ref{sec:scoring}). Small type: 95\\% cluster bootstrap intervals (Section~\\ref{sec:metricsuncert}). Difference: multi-space minus RGB. L, Y, and H denote LAB, YCrCb, and HSV. FN: false negatives (class counts in Table~\\ref{tab:datasets}).'),
+        'Multi-space system per dataset (selected by ensemble-averaged validation AUC) vs.\\ the RGB system of the same backbone (Register A, Section~\\ref{sec:scoring}). Small type: 95\\% cluster bootstrap intervals (Section~\\ref{sec:metricsuncert}). Difference: multi-space minus RGB. L, Y, and H denote LAB, YCrCb, and HSV. FN: false negatives (class counts in Table~\\ref{tab:datasets})'),
     'T7_literatura': (
-        'Comparison with published neural networks on NeoJaundice. The MSCEF rows are the CNNs shared with \\cite{SkinDataset:2023,Aslan:2026} and ViT-L/16, each selected by validation AUC as in Table~\\ref{tab:featured_systems}, and are scored at patient level. Published scores are image-level, as reported in \\cite{SkinDataset:2023,Aslan:2026}, whose training protocols differ from ours. +ROI: skin region segmented with YOLO and SAM ~\\cite{Terven:2023,KirillovICCV:2023}, while +ROI+LSTM adds an LSTM head. L, Y, and H denote LAB, YCrCb, and HSV. n.r.: not reported.'),
+        'Comparison with published neural networks on NeoJaundice. The MSCEF rows are the CNNs shared with \\citet{SkinDataset:2023,Aslan:2026} and ViT-L/16, each selected by validation AUC as in Table~\\ref{tab:featured_systems}, and are scored at patient level. Published scores are image-level, as reported by \\citet{SkinDataset:2023,Aslan:2026}, whose training protocols differ from ours. +ROI: skin region segmented with YOLO and SAM ~\\citep{Terven:2023,KirillovICCV:2023}, while +ROI+LSTM adds an LSTM head. L, Y, and H denote LAB, YCrCb, and HSV. n.r.: not reported'),
     'G2_atribuicao': (
-        'Attribution agreement on retrained replicas of six (backbone, dataset) pairs (Section~\\ref{sec:attribution}). Each value is the median over test images of the per-image Pearson correlation between two attribution maps, averaged over seed pairs: 10 within the RGB arm (RGB--RGB), 10 within the multi-space arm (Multi--Multi), and 25 across arms (RGB--Multi). L, Y, and H denote LAB, YCrCb, and HSV. Constant Grad-CAM maps have no defined correlation and are skipped (one test image for MobileNetV3-L, two for DenseNet121).'),
+        'Attribution agreement on retrained replicas of six (backbone, dataset) pairs (Section~\\ref{sec:attribution}). Each value is the median over test images of the per-image Pearson correlation between two attribution maps, averaged over seed pairs: 10 within the RGB arm (RGB--RGB), 10 within the multi-space arm (Multi--Multi), and 25 across arms (RGB--Multi). L, Y, and H denote LAB, YCrCb, and HSV. Constant Grad-CAM maps have no defined correlation and are skipped (one test image for MobileNetV3-L, two for DenseNet121)'),
 }
 
 
@@ -126,10 +126,10 @@ def srange(values, digits, sep=", "):
 
 
 def latex_table(caption, label, size, colsep, spec, header, rows,
-                before_tabular=(), end_tabular=r"\end{tabular}", after_tabular=()):
+                before_tabular=(), end_tabular=r"\end{tabular}}", after_tabular=()):
     return "\n".join([r"\begin{table*}[htbp]", r"\centering", r"\caption{" + caption + "}",
                       r"\label{" + label + "}", size, r"\setlength{\tabcolsep}{" + colsep + "}",
-                      *before_tabular, r"\begin{tabular}{" + spec + "}", r"\toprule", *header,
+                      *before_tabular, r"\resizebox{\textwidth}{!}{\begin{tabular}{" + spec + "}", r"\toprule", *header,
                       r"\midrule", *rows, r"\bottomrule", end_tabular, *after_tabular, r"\end{table*}"])
 
 
@@ -139,15 +139,15 @@ LITERATURE_BACKBONES = (("densenet121", "DenseNet-121"), ("efficientnet_b4", "Ef
 # Published image-level scores, as reported in SkinDataset:2023 and Aslan:2026 (superscript a:
 # computed from the confusion matrices in Aslan:2026).
 PUBLISHED_ROWS = (
-    r"DenseNet-121~\cite{SkinDataset:2023} & n.r. & 74.20 & n.r. & n.r. & n.r. & 0.814",
-    r"EfficientNet-B4~\cite{SkinDataset:2023} & n.r. & 75.20 & n.r. & n.r. & n.r. & 0.829",
-    r"Swin-Base~\cite{SkinDataset:2023} & n.r. & 71.60 & n.r. & n.r. & n.r. & 0.794",
-    r"ResNet18~\cite{Aslan:2026} & RGB & 76.15 & 68.2 & 81.8$^{\mathrm{a}}$ & 0.752$^{\mathrm{a}}$ & n.r.",
-    r"\quad+ROI~\cite{Aslan:2026} & RGB & 75.86 & 76.0 & 75.7$^{\mathrm{a}}$ & 0.755$^{\mathrm{a}}$ & n.r.",
-    r"\quad+ROI+LSTM~\cite{Aslan:2026} & RGB & 76.45 & 74.0 & 78.3$^{\mathrm{a}}$ & 0.759$^{\mathrm{a}}$ & n.r.",
-    r"MobileNetV2~\cite{Aslan:2026} & RGB & 71.39 & 69.2 & 72.9$^{\mathrm{a}}$ & 0.708$^{\mathrm{a}}$ & n.r.",
-    r"\quad+ROI~\cite{Aslan:2026} & RGB & 70.04 & 63.9 & 74.7$^{\mathrm{a}}$ & 0.692$^{\mathrm{a}}$ & n.r.",
-    r"\quad+ROI+LSTM~\cite{Aslan:2026} & RGB & 71.68 & 67.5 & 74.7$^{\mathrm{a}}$ & 0.710$^{\mathrm{a}}$ & n.r.",
+    r"DenseNet-121~\citep{SkinDataset:2023} & n.r. & 74.20 & n.r. & n.r. & n.r. & 0.814",
+    r"EfficientNet-B4~\citep{SkinDataset:2023} & n.r. & 75.20 & n.r. & n.r. & n.r. & 0.829",
+    r"Swin-Base~\citep{SkinDataset:2023} & n.r. & 71.60 & n.r. & n.r. & n.r. & 0.794",
+    r"ResNet18~\citep{Aslan:2026} & RGB & 76.15 & 68.2 & 81.8$^{\mathrm{a}}$ & 0.752$^{\mathrm{a}}$ & n.r.",
+    r"\quad+ROI~\citep{Aslan:2026} & RGB & 75.86 & 76.0 & 75.7$^{\mathrm{a}}$ & 0.755$^{\mathrm{a}}$ & n.r.",
+    r"\quad+ROI+LSTM~\citep{Aslan:2026} & RGB & 76.45 & 74.0 & 78.3$^{\mathrm{a}}$ & 0.759$^{\mathrm{a}}$ & n.r.",
+    r"MobileNetV2~\citep{Aslan:2026} & RGB & 71.39 & 69.2 & 72.9$^{\mathrm{a}}$ & 0.708$^{\mathrm{a}}$ & n.r.",
+    r"\quad+ROI~\citep{Aslan:2026} & RGB & 70.04 & 63.9 & 74.7$^{\mathrm{a}}$ & 0.692$^{\mathrm{a}}$ & n.r.",
+    r"\quad+ROI+LSTM~\citep{Aslan:2026} & RGB & 71.68 & 67.5 & 74.7$^{\mathrm{a}}$ & 0.710$^{\mathrm{a}}$ & n.r.",
 )
 
 
@@ -293,7 +293,7 @@ def manuscript_tables(cells, predictions, clinical, selection):
         CAPTIONS["T7_literatura"], "tab:literature", r"\scriptsize", "4pt", "@{}l l r r r r r@{}",
         [r"\textbf{Method} & \textbf{Color set} & \textbf{Acc. (\%)} & \textbf{Sens. (\%)} & \textbf{Spec. (\%)} & \textbf{Macro-F1} & \textbf{AUC}" + ROW],
         rows, after_tabular=(r"\par\vskip3pt",
-                             r"{\footnotesize\raggedright $^{\mathrm{a}}$Computed from the confusion matrices in~\cite{Aslan:2026}\par}"))
+                             r"{\footnotesize\raggedright $^{\mathrm{a}}$Computed from the confusion matrices in \citet{Aslan:2026}\par}"))
 
     # Table 8: attribution agreement on the retrained replicas.
     by_ds = {ds: [] for ds in DATASETS}
@@ -317,7 +317,7 @@ def manuscript_tables(cells, predictions, clinical, selection):
         "@{}l l c c c c c@{}",
         [r"& & & & \multicolumn{3}{c}{\textbf{Agreement (Pearson $r$)}}" + ROW, r"\cmidrule(l){5-7}",
          r"\textbf{Backbone} & \textbf{Color set} & \textbf{Method} & \textbf{Grid} & \textbf{RGB--RGB} & \textbf{Multi--Multi} & \textbf{RGB--Multi}" + ROW],
-        rows, before_tabular=(r"%\resizebox{\linewidth}{!}{%",), end_tabular=r"\end{tabular}%", after_tabular=("%}",))
+        rows, before_tabular=(r"%\resizebox{\linewidth}{!}{%",), end_tabular=r"\end{tabular}}%", after_tabular=("%}",))
     return blocks
 
 
@@ -434,43 +434,15 @@ def build_bundle():
         r"\end{document}", ""]).replace(r"\begin{table*}[htbp]", r"\begin{table}[H]").replace(r"\end{table*}", r"\end{table}")
     # Factos em prosa, recalculados dos artefactos, que o --check exige encontrar no .tex.
     seed_std = [c.std_seed_auc for c in cells.values()]
-    levers = {}
-    with (ROOT / "results/H0_alavancas.csv").open(encoding="utf-8") as handle:
-        for row in csv.DictReader(handle, delimiter=";"):
-            levers[(row["dataset"], row["lever"])] = (int(row["n_cells"]), float(row["vs_manuscript"]))
     positives = {}
     for ds, path, group in (("NJN", "splits/njn_split.csv", "pseudo_patient"), ("NeoJaundice", "splits/neojaundice_split.csv", "patient_id")):
         with (ROOT / path).open(encoding="utf-8") as handle:
             for row in csv.DictReader(handle):
                 positives[(ds, row["split"])] = positives.get((ds, row["split"]), 0) + int(row["label"])
-    val_thr = {}
-    for ds in DATASETS:
-        bb = FEATURED[ds]
-        chosen = next(r["colorset"] for r in selection if r["dataset"] == ds and r["selected"])
-        for cs in ("RGB", chosen):
-            v = predictions[(ds, bb, cs)]
-            best, thr = -1.0, 0.5
-            for cand in GRID:
-                f1 = _f1_macro(v["val"]["true"], (v["val"]["prob"] >= cand).astype(int))
-                if f1 > best + 1e-12 or (abs(f1 - best) <= 1e-12 and abs(cand - 0.5) < abs(thr - 0.5)):
-                    best, thr = f1, float(cand)
-            val_thr[(ds, cs == "RGB")] = dict(score(v["test"], thr), threshold=thr)
-    vt = val_thr
     facts = {
-        "val_threshold": (f"on NJN the thresholds become ${vt[('NJN', True)]['threshold']:.2f}$ (RGB) and ${vt[('NJN', False)]['threshold']:.2f}$ (multi-space) "
-                          f"and accuracy ${vt[('NJN', True)]['accuracy']:.2f}\\%$ against ${vt[('NJN', False)]['accuracy']:.2f}\\%$, with sensitivity "
-                          f"${vt[('NJN', True)]['sensitivity']:.1f}\\%$ against ${vt[('NJN', False)]['sensitivity']:.1f}\\%$; on NeoJaundice the RGB threshold "
-                          f"{'stays at' if vt[('NeoJaundice', True)]['threshold'] == 0.5 else 'becomes'} ${vt[('NeoJaundice', True)]['threshold']:.2f}$ and the multi-space one becomes "
-                          f"${vt[('NeoJaundice', False)]['threshold']:.2f}$, giving ${vt[('NeoJaundice', True)]['accuracy']:.2f}\\%$ against ${vt[('NeoJaundice', False)]['accuracy']:.2f}\\%$ accuracy "
-                          f"and ${vt[('NeoJaundice', True)]['sensitivity']:.1f}\\%$ against ${vt[('NeoJaundice', False)]['sensitivity']:.1f}\\%$ sensitivity "
-                          f"({vt[('NeoJaundice', False)]['fn']} false negatives)"),
-        "auc_panels": (f"area under the receiver operating characteristic curve (AUC) ranged from ${min(st.mean(cells[(ds, bb, cs)].auc - cells[(ds, bb, 'RGB')].auc for cs in RGB_PRESERVING) for ds in DATASETS for bb in BACKBONES):+.4f}$ "
+        "auc_panels": (f"Mean AUC differences range from ${min(st.mean(cells[(ds, bb, cs)].auc - cells[(ds, bb, 'RGB')].auc for cs in RGB_PRESERVING) for ds in DATASETS for bb in BACKBONES):+.4f}$ "
                        f"to ${max(st.mean(cells[(ds, bb, cs)].auc - cells[(ds, bb, 'RGB')].auc for cs in RGB_PRESERVING) for ds in DATASETS for bb in BACKBONES):+.4f}$"),
         "seed_dispersion": f"median standard deviation of the test AUC across the five seeds of a cell is ${st.median(seed_std):.3f}$",
-        "levers": (f"over the {levers[('NJN', '+ 5-seed ensemble')][0]} cells per dataset with preserved test predictions, all read at threshold $0.5$, "
-                   f"the five-seed ensemble adds $+{levers[('NJN', '+ 5-seed ensemble')][1]:.2f}$ percentage points (p.p.) of accuracy on NJN and "
-                   f"$+{levers[('NeoJaundice', '+ 5-seed ensemble')][1]:.2f}$ on NeoJaundice to the per-seed image-level mean, and the patient unit a further "
-                   f"$+{levers[('NeoJaundice', '+ protocol unit')][1] - levers[('NeoJaundice', '+ 5-seed ensemble')][1]:.2f}$ p.p.\\ on NeoJaundice"),
         "positives_njn": f"532 / 529 ({positives[('NJN', 'train')]}) & 76 / 75 ({positives[('NJN', 'val')]}) & 152 / 151 ({positives[('NJN', 'test')]})",
         "positives_neo_valtest": f"225 / 75 ({positives[('NeoJaundice', 'val')]}) & 447 / 149 ({positives[('NeoJaundice', 'test')]})",
     }
@@ -509,10 +481,16 @@ def main():
                   "preserved predictions; manuscript comparison skipped (paper/ not present)")
             return
         paper = paper_path.read_text()
+        # Sem marcadores: cada tabela é localizada pela linha \label{...} não comentada e vai
+        # da linha \begin{table*} que a contém até a linha \end{table*} seguinte.
+        lines = paper.splitlines()
         for name, block in bundle["blocks"].items():
-            start, end = f"%% <<<TABLE:{name}>>>", f"%% <<<END TABLE:{name}>>>"
-            actual = paper.split(start, 1)[1].split(end, 1)[0].strip()
-            assert actual == block, f"manuscript table differs: {name}"
+            label_line = next(line for line in block.splitlines() if line.startswith("\\label{"))
+            hits = [i for i, line in enumerate(lines) if line == label_line]
+            assert len(hits) == 1, f"{label_line} must occur once in the manuscript, found {len(hits)}"
+            start = max(i for i in range(hits[0]) if lines[i].startswith(r"\begin{table*}"))
+            end = min(i for i in range(hits[0], len(lines)) if lines[i].startswith(r"\end{table*}"))
+            assert "\n".join(lines[start:end + 1]) == block, f"manuscript table differs: {name} ({label_line})"
         assert "%% <<<APPENDIX:statistics>>>" not in paper
         assert "Supplementary Table" not in paper and "\\ref{app:" not in paper
         for name, text in bundle["facts"].items():

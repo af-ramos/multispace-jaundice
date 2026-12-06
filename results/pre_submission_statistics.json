@@ -279,10 +279,8 @@
   ],
   "canonical_prediction_cells": 88,
   "facts": {
-    "val_threshold": "on NJN the thresholds become $0.45$ (RGB) and $0.40$ (multi-space) and accuracy $95.39\\%$ against $96.05\\%$, with sensitivity $90.0\\%$ against $95.0\\%$; on NeoJaundice the RGB threshold stays at $0.50$ and the multi-space one becomes $0.45$, giving $79.87\\%$ against $81.88\\%$ accuracy and $88.9\\%$ against $81.0\\%$ sensitivity (12 false negatives)",
-    "auc_panels": "area under the receiver operating characteristic curve (AUC) ranged from $-0.0146$ to $+0.0167$",
+    "auc_panels": "Mean AUC differences range from $-0.0146$ to $+0.0167$",
     "seed_dispersion": "median standard deviation of the test AUC across the five seeds of a cell is $0.013$",
-    "levers": "over the 44 cells per dataset with preserved test predictions, all read at threshold $0.5$, the five-seed ensemble adds $+1.84$ percentage points (p.p.) of accuracy on NJN and $+1.95$ on NeoJaundice to the per-seed image-level mean, and the patient unit a further $+5.05$ p.p.\\ on NeoJaundice",
     "positives_njn": "532 / 529 (140) & 76 / 75 (20) & 152 / 151 (40)",
     "positives_neo_valtest": "225 / 75 (96) & 447 / 149 (189)"
   }
